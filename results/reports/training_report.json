@@ -1,0 +1,7 @@
+{
+  "final_train_acc": 0.8584,
+  "final_val_acc": 0.9289,
+  "best_val_acc": 0.9289,
+  "test_accuracy": 0.9344,
+  "epochs_trained": 50
+}

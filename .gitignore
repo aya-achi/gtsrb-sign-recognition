@@ -1,0 +1,27 @@
+# Local backups and tooling
+/backup_before_fix/
+/.claude/
+
+# Python
+__pycache__/
+*.pyc
+venv/
+.venv/
+*.egg-info/
+
+# Secrets
+.env
+
+# Dataset and large raw data (see README for how to rebuild it)
+/dataset/
+*.npy
+*.npz
+*.zip
+
+# Generated at runtime
+/results/logs/
+/results/predictions/
+
+# OS files
+.DS_Store
+Thumbs.db
