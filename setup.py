@@ -8,7 +8,7 @@ setup(
     packages=find_packages(),
     python_requires=">=3.10",
     install_requires=[
-        "tensorflow>=2.16.0",
+        "tensorflow>=2.16.0,<2.22",
         "opencv-python>=4.8.0",
         "numpy>=1.24.0",
         "pandas>=2.0.0",
