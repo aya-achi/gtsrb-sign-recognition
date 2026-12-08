@@ -1,0 +1,125 @@
+/* Single stylesheet of the dashboard, loaded once in main.py.
+   Base colours and font come from .streamlit/config.toml. */
+
+:root {
+  --blue: #0B5CAD;
+  --blue-soft: #E3EDF7;
+  --asphalt: #16212E;
+  --muted: #51606F;
+  --line: #D5DBE1;
+  --card: #FFFFFF;
+  --amber: #C77700;
+  --red: #B3261E;
+  --red-soft: #FBEAE9;
+}
+
+/* Streamlit chrome: hide the menu and footer, keep the sidebar button */
+#MainMenu, footer, [data-testid="stMainMenu"], [data-testid="stAppDeployButton"],
+[data-testid="stDecoration"] { display: none !important; }
+[data-testid="stHeader"] { background: transparent; }
+
+[data-testid="stMainBlockContainer"] {
+  max-width: 1180px;
+  padding: 3rem 2.5rem 4rem;
+}
+
+/* Type */
+h1 { font-size: 2.25rem !important; font-weight: 700 !important; letter-spacing: -0.01em; padding: 0 !important; }
+h2 { font-size: 1.4rem !important; font-weight: 600 !important; padding: 1.75rem 0 0.6rem !important; }
+h3 { font-size: 1.1rem !important; font-weight: 600 !important; }
+.lead { color: var(--muted); font-size: 1.08rem; line-height: 1.55; max-width: 68ch; margin: 0.4rem 0 0.75rem; text-wrap: pretty; }
+.note { color: var(--muted); font-size: 0.95rem; line-height: 1.5; max-width: 76ch; margin: 0; text-wrap: pretty; }
+
+/* Sidebar */
+.brand { display: flex; align-items: center; gap: 0.75rem; color: #FFFFFF; font-size: 1.12rem; font-weight: 600; line-height: 1.2; padding-bottom: 1rem; }
+.brand img { width: 38px; height: 38px; flex: none; }
+[data-testid="stSidebar"] [data-testid="stPageLink"] a { padding: 0.5rem 0.75rem; border-radius: 6px; }
+[data-testid="stSidebar"] [data-testid="stPageLink"] a * { color: #FFFFFF !important; font-size: 1rem; }
+[data-testid="stSidebar"] [data-testid="stPageLink"] a:hover { background: #24334A; }
+.side-foot { border-top: 1px solid #34455C; margin-top: 1rem; padding-top: 1rem; color: #C6D0DB; font-size: 0.92rem; line-height: 1.5; }
+.side-foot a { display: inline-flex; align-items: center; gap: 0.5rem; color: #FFFFFF; font-weight: 500; margin-bottom: 0.6rem; }
+.side-foot a img { width: 18px; height: 18px; }
+
+/* Home: the road sign board */
+.board { container-type: inline-size; background: var(--blue); border-radius: 18px; padding: 8px; }
+.board-in { display: flex; align-items: center; justify-content: space-between; gap: 2.5rem; border: 3px solid #FFFFFF; border-radius: 12px; padding: 2.75rem 3rem; color: #FFFFFF; }
+.board h1 { color: #FFFFFF; font-size: clamp(2rem, 4.4vw, 3.3rem) !important; line-height: 1.08; margin: 0; }
+.board p { font-size: 1.15rem; line-height: 1.5; max-width: 46ch; margin: 1rem 0 0; color: #FFFFFF; }
+.board img { width: clamp(110px, 17vw, 190px); height: auto; flex: none; }
+
+/* Cards */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 1rem; }
+.stat, .panel { background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.stat { padding: 1.1rem 1.25rem; }
+.stat-label { color: var(--muted); font-size: 0.97rem; font-weight: 500; }
+.stat-value { font-size: 2.1rem; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.stat-note { color: var(--muted); font-size: 0.9rem; line-height: 1.4; }
+.stat.main { border: 2px solid var(--blue); }
+.stat.main .stat-value { color: var(--blue); }
+
+/* Pipeline */
+.pipe { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2rem; list-style: none; margin: 0 !important; padding: 0 !important; }
+.pipe li { position: relative; margin: 0 !important; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 1.1rem 1.25rem !important; }
+.pipe li:not(:last-child)::after { content: ""; position: absolute; top: 50%; right: calc(-1rem - 6px); width: 9px; height: 9px; border-top: 3px solid var(--blue); border-right: 3px solid var(--blue); transform: translateY(-50%) rotate(45deg); }
+.pipe img { width: 34px; height: 34px; }
+.pipe b { display: block; font-size: 1.05rem; font-weight: 600; margin: 0.4rem 0 0.15rem; }
+.pipe span { color: var(--muted); font-size: 0.94rem; line-height: 1.4; }
+
+/* Prediction panel, shared by Image, Webcam and Video */
+.panel { padding: 1.5rem; }
+.pred-name { font-size: 2rem; font-weight: 700; line-height: 1.15; margin: 0.1rem 0 0.35rem; overflow-wrap: anywhere; }
+.pred-conf { font-size: 1.08rem; }
+.pred-warn { background: var(--red-soft); border-left: 4px solid var(--red); border-radius: 4px; color: #7A1711; padding: 0.75rem 1rem; margin-top: 1rem; line-height: 1.45; }
+.top5 { margin-top: 1.4rem; }
+.top5-title { font-weight: 600; margin-bottom: 0.5rem; }
+.top5-row { margin-bottom: 0.65rem; }
+.top5-text { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.97rem; }
+.top5-text span:last-child, .tbl td.num { font-variant-numeric: tabular-nums; }
+.track { height: 8px; background: var(--blue-soft); border-radius: 4px; overflow: hidden; margin-top: 0.2rem; }
+.fill { height: 100%; background: var(--blue); border-radius: 0 4px 4px 0; }
+.panel.low .fill { background: var(--red); }
+.panel.low .track { background: var(--red-soft); }
+.empty { border: 1px solid var(--line); background: var(--card); border-radius: 8px; padding: 1.5rem; color: var(--muted); line-height: 1.5; }
+.empty b { display: block; color: var(--asphalt); font-size: 1.1rem; font-weight: 600; margin-bottom: 0.2rem; }
+
+/* Tables */
+.tbl-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 0.98rem; margin: 0; }
+.tbl th { text-align: left; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--line); }
+.tbl th, .tbl td { padding: 0.6rem 1rem; border-left: 0; border-right: 0; border-top: 0; }
+.tbl td { border-bottom: 1px solid #E9EDF1; }
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl th.num, .tbl td.num { text-align: right; white-space: nowrap; }
+.tbl td:first-child { white-space: nowrap; }
+.tbl td.worse { color: var(--red); font-weight: 600; }
+
+/* Widgets */
+[data-testid="stFileUploaderDropzone"] { background: var(--card); border: 2px dashed #93A3B3; padding: 1.5rem; }
+[data-testid="stFileUploaderDropzoneInstructions"] { display: none; }
+[data-testid="stFileUploaderDropzone"]:hover { border-color: var(--blue); }
+[data-testid="stImage"] img { border-radius: 8px; }
+.stButton button, .stDownloadButton button { font-weight: 600; }
+a:focus-visible, button:focus-visible { outline: 3px solid var(--amber) !important; outline-offset: 2px; }
+
+/* Depends on the board, not the window: the sidebar can be open or closed */
+@container (max-width: 620px) {
+  .board-in { flex-direction: column-reverse; align-items: flex-start; gap: 1.5rem; padding: 1.75rem 1.5rem; }
+}
+@media (max-width: 1000px) {
+  /* Stack the columns before charts and images become too small */
+  [data-testid="stHorizontalBlock"] { flex-wrap: wrap; }
+  [data-testid="stColumn"] { min-width: 300px; flex: 1 1 300px; }
+}
+@media (max-width: 900px) {
+  .pipe { grid-template-columns: 1fr 1fr; }
+  .pipe li:nth-child(2)::after { display: none; }
+}
+@media (max-width: 640px) {
+  /* Too dense to shrink: scroll sideways instead */
+  .st-key-confusion { overflow-x: auto; }
+  .st-key-confusion > div { min-width: 820px; }
+  [data-testid="stMainBlockContainer"] { padding: 3.5rem 1rem 3rem; }
+  h1 { font-size: 1.85rem !important; }
+  .pipe { grid-template-columns: 1fr; }
+  .pipe li:not(:last-child)::after, .pipe li:nth-child(2)::after { display: block; top: auto; bottom: calc(-1rem - 4px); right: 50%; transform: rotate(135deg); }
+}

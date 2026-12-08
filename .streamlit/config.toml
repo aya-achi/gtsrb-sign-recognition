@@ -1,0 +1,29 @@
+[client]
+toolbarMode = "minimal"
+showSidebarNavigation = false
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#0B5CAD"
+backgroundColor = "#F3F5F7"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#16212E"
+linkColor = "#0B5CAD"
+borderColor = "#D5DBE1"
+redColor = "#B3261E"
+orangeColor = "#C77700"
+blueColor = "#0B5CAD"
+font = "Barlow:https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&display=swap"
+baseRadius = "6px"
+showWidgetBorder = true
+chartCategoricalColors = ["#0B5CAD", "#C77700"]
+
+[theme.sidebar]
+backgroundColor = "#16212E"
+secondaryBackgroundColor = "#24334A"
+textColor = "#FFFFFF"
+linkColor = "#FFFFFF"
+borderColor = "#34455C"

@@ -1,125 +1,61 @@
 """
-Prediction History page.
+History page: every prediction saved by the Image, Webcam and Video pages.
 """
 
 import pandas as pd
-import plotly.express as px
-import plotly.graph_objects as go
 import streamlit as st
 
-from app.ui.styles import inject_css
 from app.services.history import PredictionHistory
+from app.ui import charts
+from app.ui.components import empty_state, page_header, section, stats
 
 
 def render():
-    inject_css()
-    st.title("📜  Prediction History")
-    st.markdown(
-        '<p style="color:#8892a4;">Complete log of all predictions made during this session and previous ones.</p>',
-        unsafe_allow_html=True,
-    )
-    st.divider()
+    page_header("History", "Predictions made on the Image, Webcam and Video pages. "
+                           "They are stored on this computer only.")
 
     history = PredictionHistory()
     records = history.get_all()
-
     if not records:
-        st.markdown("""
-        <div style="text-align:center; padding:3rem; color:#555;">
-          <div style="font-size:3rem;">📭</div>
-          <div style="margin-top:0.5rem;">No predictions yet. Upload an image to begin.</div>
-        </div>
-        """, unsafe_allow_html=True)
+        empty_state("No predictions yet", "Open the Image page and upload a sign to start.")
         return
 
-    stats = history.get_stats()
+    s = history.get_stats()
+    stats([
+        ("Predictions", f"{s['total']:,}", "Since the history was last cleared"),
+        ("Average confidence", f"{s['avg_confidence']:.1f}%", "Confidence is not accuracy"),
+        ("Highest confidence", f"{s['max_confidence']:.1f}%", f"Lowest {s['min_confidence']:.1f}%"),
+    ])
 
-    # ── Stats row ─────────────────────────────────────────────────────────────
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Total Predictions",  stats["total"])
-    c2.metric("Avg. Confidence",    f"{stats['avg_confidence']:.1f}%")
-    c3.metric("Highest Confidence", f"{stats['max_confidence']:.1f}%")
-    c4.metric("Sources Used",       len(stats["source_dist"]))
+    left, right = st.columns(2, gap="large")
+    with left:
+        section("Most predicted signs")
+        names, counts = zip(*s["top_labels"])
+        charts.show(charts.horizontal_bars(list(names), list(counts), "%{y}: %{x}"), key="top_signs")
+    with right:
+        section("Where they came from")
+        src = sorted(s["source_dist"].items(), key=lambda kv: -kv[1])
+        charts.show(charts.horizontal_bars([k.capitalize() for k, _ in src],
+                                           [v for _, v in src], "%{y}: %{x}"), key="sources")
 
-    st.divider()
+    section("All predictions")
+    df = pd.DataFrame(records)[["timestamp", "source", "label", "confidence", "inference_ms"]]
+    df.columns = ["Date", "Source", "Sign", "Confidence", "Time (ms)"]
+    df["Date"] = pd.to_datetime(df["Date"])
+    df["Source"] = df["Source"].str.capitalize()
+    df = df.sort_values("Date", ascending=False)
+    st.dataframe(df, width="stretch", hide_index=True, height=400, column_config={
+        "Date": st.column_config.DatetimeColumn(format="YYYY-MM-DD HH:mm"),
+        "Confidence": st.column_config.ProgressColumn(format="%.1f%%", min_value=0, max_value=100),
+        "Time (ms)": st.column_config.NumberColumn(format="%.0f"),
+    })
 
-    # ── Charts ────────────────────────────────────────────────────────────────
-    ch1, ch2 = st.columns(2)
-
-    with ch1:
-        # Top labels bar chart
-        top = stats["top_labels"]
-        if top:
-            labels_, counts_ = zip(*top)
-            fig = go.Figure(go.Bar(
-                x=list(counts_),
-                y=list(labels_),
-                orientation="h",
-                marker=dict(
-                    color=list(range(len(counts_))),
-                    colorscale="Teal",
-                    line=dict(width=0),
-                ),
-            ))
-            fig.update_layout(
-                title="Top Predicted Signs",
-                paper_bgcolor="rgba(0,0,0,0)",
-                plot_bgcolor="rgba(0,0,0,0)",
-                font=dict(color="#ccc"),
-                yaxis=dict(autorange="reversed", gridcolor="#222"),
-                xaxis=dict(gridcolor="#222"),
-                margin=dict(l=10, r=10, t=40, b=10),
-                height=300,
-            )
-            st.plotly_chart(fig, use_container_width=True)
-
-    with ch2:
-        # Source distribution pie
-        src = stats["source_dist"]
-        if src:
-            fig2 = go.Figure(go.Pie(
-                labels=list(src.keys()),
-                values=list(src.values()),
-                hole=0.55,
-                marker=dict(colors=["#00ff88", "#00aaff", "#ffd93d"],
-                            line=dict(color="#111", width=2)),
-            ))
-            fig2.update_layout(
-                title="Detection Source",
-                paper_bgcolor="rgba(0,0,0,0)",
-                font=dict(color="#ccc"),
-                margin=dict(l=10, r=10, t=40, b=10),
-                height=300,
-                legend=dict(bgcolor="rgba(0,0,0,0)"),
-            )
-            st.plotly_chart(fig2, use_container_width=True)
-
-    st.divider()
-
-    # ── Full log table ────────────────────────────────────────────────────────
-    st.markdown("### 📋 Full Log")
-
-    df = pd.DataFrame(records)
-    df = df[["id", "timestamp", "source", "label", "confidence", "inference_ms"]]
-    df.columns = ["ID", "Timestamp", "Source", "Sign", "Confidence (%)", "Inference (ms)"]
-    df = df.sort_values("Timestamp", ascending=False).reset_index(drop=True)
-
-    st.dataframe(
-        df.style.background_gradient(subset=["Confidence (%)"], cmap="Greens"),
-        use_container_width=True,
-        height=400,
-    )
-
-    col_dl, col_clr = st.columns([3, 1])
-    with col_dl:
-        csv = df.to_csv(index=False)
-        st.download_button(
-            "⬇️  Export CSV",
-            data=csv,
-            file_name="prediction_history.csv",
-            mime="text/csv",
-        )
-    with col_clr:
-        if st.button("🗑️  Clear History", type="secondary"):
-            history.clear()
-            st.rerun()
+    with st.container(horizontal=True):
+        st.download_button("Download as CSV", data=df.to_csv(index=False),
+                           file_name="prediction_history.csv", mime="text/csv",
+                           icon=":material/download:")
+        with st.popover("Clear history", icon=":material/delete:"):
+            st.write("This deletes every saved prediction. It cannot be undone.")
+            if st.button("Delete all predictions", type="primary"):
+                history.clear()
+                st.rerun()

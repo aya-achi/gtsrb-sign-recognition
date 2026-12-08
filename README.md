@@ -6,6 +6,12 @@ Classifies traffic sign images into the 43 GTSRB classes with MobileNetV2 transf
 **Supervisor:** Pr. Lachkar  
 **School:** ENSA Tanger
 
+| Home | Image |
+|---|---|
+| ![Home page with the key figures](docs/screenshots/home.png) | ![A stop sign recognised on the Image page](docs/screenshots/image.png) |
+
+![Performance page comparing v2 and v1](docs/screenshots/performance.png)
+
 ## Model
 
 - **Architecture:** MobileNetV2 pretrained on ImageNet with a small classifier head: global average pooling, dropout 0.3, dense 256 (ReLU), dropout 0.2, softmax
@@ -115,6 +121,7 @@ app/             Config, model definition, predictor and dashboard pages
 realtime/        Webcam and video scripts (OpenCV)
 training/        Preprocessing, augmentation, training and evaluation
 models/          Trained models (v1 and v2) and class labels
+docs/            Screenshots
 results/         Training curves, confusion matrix and reports
 notebooks/       Data exploration script
 ```
@@ -125,7 +132,7 @@ notebooks/       Data exploration script
 - **German signs:** it was trained on GTSRB (German) signs, not Moroccan ones.
 - **Left/right confusion:** v2 was trained without horizontal flips and mixes up left and right less often than v1 (153 mirrored predictions instead of 264, out of 1,440 left/right signs in the official test set), but the problem is not solved. Curve Left got worse: v2 recognises 46.7% of them, against 68.3% for v1.
 - **Webcam:** live webcam use has not been tested on a physical camera.
-- **Speed:** CPU inference takes about 110 ms per image.
+- **Speed:** CPU inference takes about 95 ms per image (median over 300 images on an Intel Core i5-10310U, see [latency_v2.json](results/reports/latency_v2.json)).
 - **Test split:** GTSRB contains many near-identical photos of the same sign, and a random split can place them in both training and test data, so the internal accuracy is optimistic. v2 drops from 98.66% on the internal split to 92.69% on the official test set.
 
 ## License

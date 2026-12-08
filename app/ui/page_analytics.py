@@ -1,168 +1,88 @@
 """
-Analytics page – model performance, training curves, confusion matrix.
+Analytics page: confusion matrix, per-sign scores and training curves.
 """
 
-import json
-from pathlib import Path
-
-import numpy as np
-import plotly.graph_objects as go
-import plotly.express as px
+import pandas as pd
 import streamlit as st
-from PIL import Image
 
-from app.ui.styles import inject_css
-from app.core.config import RESULTS_DIR, MODELS_DIR, MODEL_PATH, MODEL_SUFFIX
+from app.core.config import CLASS_LABELS, RESULTS_DIR
+from app.ui import charts, results
+from app.ui.components import empty_state, page_header, section, stats, table
 
-
-# ── Helpers ───────────────────────────────────────────────────────────────────
-
-def _load_report(name: str, dataset: str = "") -> dict | None:
-    """Read a JSON report of the model in use (see MODEL_SUFFIX)."""
-    path = RESULTS_DIR / "reports" / f"{name}{MODEL_SUFFIX}{dataset}.json"
-    if path.exists():
-        return json.loads(path.read_text())
-    return None
-
-
-def _plotly_dark_layout() -> dict:
-    return dict(
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(color="#ccc", size=12),
-        margin=dict(l=40, r=20, t=40, b=40),
-        xaxis=dict(gridcolor="#222", zeroline=False),
-        yaxis=dict(gridcolor="#222", zeroline=False),
-    )
-
-
-def _gauge(value: float, title: str, color: str = "#00ff88") -> go.Figure:
-    fig = go.Figure(go.Indicator(
-        mode="gauge+number",
-        value=round(value * 100, 1),
-        number={"suffix": "%", "font": {"size": 28, "color": color}},
-        title={"text": title, "font": {"size": 13, "color": "#aaa"}},
-        gauge={
-            "axis": {"range": [0, 100], "tickcolor": "#444"},
-            "bar":  {"color": color},
-            "bgcolor": "#111",
-            "bordercolor": "#333",
-            "steps": [
-                {"range": [0, 60],  "color": "#1a1a1a"},
-                {"range": [60, 80], "color": "#1a2a1a"},
-                {"range": [80, 100],"color": "#1a3a1a"},
-            ],
-            "threshold": {"line": {"color": "#fff", "width": 2},
-                          "thickness": 0.75, "value": 90},
-        },
-    ))
-    fig.update_layout(height=220, **_plotly_dark_layout())
-    return fig
-
-
-# ── Main render ───────────────────────────────────────────────────────────────
 
 def render():
-    inject_css()
-    st.title("📊  Model Analytics")
-    st.markdown(
-        '<p style="color:#8892a4;">Training performance, evaluation metrics, and model insights.</p>',
-        unsafe_allow_html=True,
-    )
-    st.divider()
+    page_header("Analytics", "Where the model is right, where it is wrong and how it was trained.")
 
-    report = _load_report("training_report")
-    internal = _load_report("metrics")
-    official = _load_report("metrics", "_official")
+    c1, c2 = st.columns(2, gap="large")
+    dataset = c1.selectbox("Test set", list(results.DATASETS),
+                           format_func=lambda d: d if d.startswith("Official") else f"{d} (optimistic)")
+    models = list(results.MODELS)
+    current = results.model_name()
+    model = c2.selectbox("Model", models, index=models.index(current) if current in models else 0)
+    suffix = results.MODELS[model]
 
-    # ── Accuracy gauges ───────────────────────────────────────────────────────
-    gauges = []
+    m, cm = results.metrics(dataset, suffix), results.confusion(dataset, suffix)
+    if m is None or cm is None:
+        empty_state("No results for this choice", "Run training/evaluate.py first.")
+    else:
+        _show_evaluation(m, cm)
+    _show_training(model, suffix)
+
+
+def _show_evaluation(m: dict, cm):
+    per_class = pd.DataFrame(m["per_class"]).T
+    worst = per_class["f1-score"].idxmin()
+    stats([
+        ("Accuracy", f"{m['accuracy']:.2%}", f"{m['correct']:,} of {m['images']:,} images"),
+        ("Macro F1", f"{m['macro_f1']:.3f}", "Every sign counts equally"),
+        ("Weakest sign", worst, f"F1 {per_class.loc[worst, 'f1-score']:.3f}"),
+    ], main_first=True)
+
+    section("Most frequent mistakes")
+    table(["True sign", "Predicted as", "Images", "Share of the sign's images"],
+          [[r.true, r.pred, r.images, f"{r.share:.1%}"]
+           for r in results.top_confusions(cm).itertuples()], numeric={2, 3})
+
+    section("Confusion matrix",
+            "Rows are the true signs, columns the predicted ones. A perfect model would only "
+            "fill the diagonal. Hover over a cell to see the numbers.")
+    errors_only = st.toggle("Show mistakes only", value=False)
+    names = [CLASS_LABELS[i] for i in range(len(cm))]
+    charts.show(charts.confusion_heatmap(cm, names, errors_only), key="confusion")
+
+    section("Scores per sign", "Sorted from the weakest to the strongest F1.")
+    df = per_class.sort_values("f1-score").reset_index(names="Sign")
+    df = df.rename(columns={"precision": "Precision", "recall": "Recall",
+                            "f1-score": "F1", "support": "Images"})
+    df["Images"] = df["Images"].astype(int)
+    bar = lambda: st.column_config.ProgressColumn(format="%.3f", min_value=0, max_value=1)
+    st.dataframe(df, width="stretch", hide_index=True, height=420,
+                 column_config={"Precision": bar(), "Recall": bar(), "F1": bar()})
+
+
+def _show_training(model: str, suffix: str):
+    report, history = results.training_report(suffix), results.training_history(suffix)
+    note = ""
     if report:
-        gauges.append((report["best_val_acc"], "Best Val Accuracy", "#ffd93d"))
-    if internal:
-        gauges.append((internal["accuracy"], "Internal Test Accuracy", "#00aaff"))
-    if official:
-        gauges.append((official["accuracy"], "Official Test Accuracy", "#00ff88"))
-        gauges.append((official["macro_f1"], "Official Test Macro F1", "#ff6b6b"))
+        epochs = report.get("epochs_trained") or report["head_epochs"] + report["finetune_epochs"]
+        note = (f"{model} was trained for {epochs} epochs. "
+                f"Best validation accuracy: {report['best_val_acc']:.2%}.")
+        if history is not None:
+            note += (" Training accuracy is lower because it is measured "
+                     "on augmented images, with dropout.")
+    section("Training curves", note)
 
-    if gauges:
-        st.markdown("### 🎯 Accuracy Overview")
-        for i, (col, g) in enumerate(zip(st.columns(len(gauges)), gauges)):
+    if history is not None:
+        for col, title, name in zip(st.columns(2, gap="large"), ("Accuracy", "Loss"),
+                                    ("accuracy", "loss")):
             with col:
-                st.plotly_chart(_gauge(*g), use_container_width=True, key=f"g{i}")
-    if report:
-        epochs = report.get("epochs_trained")
-        if epochs is None:
-            epochs = report["head_epochs"] + report["finetune_epochs"]
-        st.markdown(
-            f'<div style="text-align:center; color:#555; font-size:0.8rem;">'
-            f'{MODEL_PATH.name} · trained for {epochs} epochs</div>',
-            unsafe_allow_html=True,
-        )
-    if gauges:
-        st.divider()
+                st.subheader(title, anchor=False)
+                charts.show(charts.training_curve(history, name, name == "accuracy"),
+                            key=f"curve_{name}")
+        return
+    image = RESULTS_DIR / "plots" / f"training_curves{suffix}.png"
+    if image.exists():
+        st.image(str(image), width="stretch",
+                 caption="Saved image: the values per epoch were not kept for this model.")
     else:
-        st.info(f"⚠️  No reports found for {MODEL_PATH.name}. "
-                "Run `python training/evaluate.py` first.")
-
-    # ── Training curves ───────────────────────────────────────────────────────
-    curves_path = RESULTS_DIR / "plots" / f"training_curves{MODEL_SUFFIX}.png"
-    if curves_path.exists():
-        st.markdown("### 📈 Training Curves")
-        st.image(str(curves_path), use_container_width=True)
-        st.divider()
-    else:
-        st.markdown("### 📈 Training Curves")
-        st.markdown('<div style="color:#555; padding:1rem;">No training curves found.</div>',
-                    unsafe_allow_html=True)
-
-    # ── Confusion matrix and classification report, per test set ──────────────
-    for title, dataset in [("Official GTSRB test set", "_official"),
-                           ("Internal test split", "")]:
-        cm_path = RESULTS_DIR / "plots" / f"confusion_matrix{MODEL_SUFFIX}{dataset}.png"
-        cr_path = RESULTS_DIR / "reports" / f"classification_report{MODEL_SUFFIX}{dataset}.txt"
-        if cm_path.exists():
-            st.markdown(f"### 🔲 Confusion Matrix: {title}")
-            st.image(str(cm_path), use_container_width=True)
-        if cr_path.exists():
-            st.markdown(f"### 📝 Classification Report: {title}")
-            st.code(cr_path.read_text(encoding="utf-8"), language="text")
-        if cm_path.exists() or cr_path.exists():
-            st.divider()
-
-    # ── Model info ────────────────────────────────────────────────────────────
-    model_path = MODEL_PATH
-    st.markdown("### 🗂️ Model Info")
-    col_a, col_b = st.columns(2)
-    with col_a:
-        st.markdown(f"""
-        <div class="glass-card">
-          <div style="font-family:'Orbitron',monospace; font-size:0.65rem;
-                      color:#8892a4; letter-spacing:2px; margin-bottom:0.6rem;">
-            FILE
-          </div>
-          <div style="color:#ccc; font-size:0.85rem;">
-            {'✅  ' + str(model_path) if model_path.exists() else '❌  Model not found'}
-          </div>
-          {"<div style='color:#555; font-size:0.75rem; margin-top:0.4rem;'>"
-            + f"Size: {model_path.stat().st_size / 1e6:.1f} MB</div>"
-            if model_path.exists() else ""}
-        </div>
-        """, unsafe_allow_html=True)
-
-    with col_b:
-        labels_path = MODELS_DIR / "labels.json"
-        if labels_path.exists():
-            labels = json.loads(labels_path.read_text())
-            st.markdown(f"""
-            <div class="glass-card">
-              <div style="font-family:'Orbitron',monospace; font-size:0.65rem;
-                          color:#8892a4; letter-spacing:2px; margin-bottom:0.6rem;">
-                CLASSES
-              </div>
-              <div style="color:#00ff88; font-size:1.4rem; font-family:'Orbitron',monospace;">
-                {len(labels)}
-              </div>
-              <div style="color:#555; font-size:0.75rem;">traffic sign categories</div>
-            </div>
-            """, unsafe_allow_html=True)
+        empty_state("No training curves", "They are saved when training/train.py finishes.")

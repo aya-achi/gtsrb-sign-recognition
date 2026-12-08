@@ -1,0 +1,9 @@
+{
+  "model": "best_model_v2.h5",
+  "images": 300,
+  "median_ms": 95.1,
+  "mean_ms": 102.3,
+  "p95_ms": 132.6,
+  "cpu": "Intel Core i5-10310U, no GPU",
+  "method": "TrafficSignPredictor.predict on one image at a time, preprocessing included, 10 warm-up images skipped"
+}

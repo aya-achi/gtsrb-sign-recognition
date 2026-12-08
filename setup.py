@@ -15,7 +15,7 @@ setup(
         "scikit-learn>=1.3.0",
         "matplotlib>=3.7.0",
         "seaborn>=0.12.0",
-        "streamlit>=1.28.0",
+        "streamlit>=1.57.0",
         "Pillow>=10.0.0",
         "plotly>=5.17.0",
         "tqdm>=4.66.0",
