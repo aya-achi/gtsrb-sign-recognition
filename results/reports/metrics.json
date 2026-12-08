@@ -1,0 +1,268 @@
+{
+  "model": "best_model.h5",
+  "dataset": "internal",
+  "images": 5882,
+  "correct": 5496,
+  "accuracy": 0.9344,
+  "macro_f1": 0.939,
+  "per_class": {
+    "Speed Limit 20": {
+      "precision": 1.0,
+      "recall": 0.8065,
+      "f1-score": 0.8929,
+      "support": 31.0
+    },
+    "Speed Limit 30": {
+      "precision": 0.9342,
+      "recall": 0.8529,
+      "f1-score": 0.8917,
+      "support": 333.0
+    },
+    "Speed Limit 50": {
+      "precision": 0.8356,
+      "recall": 0.9172,
+      "f1-score": 0.8745,
+      "support": 338.0
+    },
+    "Speed Limit 60": {
+      "precision": 0.9817,
+      "recall": 0.7594,
+      "f1-score": 0.8564,
+      "support": 212.0
+    },
+    "Speed Limit 70": {
+      "precision": 0.8108,
+      "recall": 0.9091,
+      "f1-score": 0.8571,
+      "support": 297.0
+    },
+    "Speed Limit 80": {
+      "precision": 0.8677,
+      "recall": 0.7993,
+      "f1-score": 0.8321,
+      "support": 279.0
+    },
+    "End of Speed Limit 80": {
+      "precision": 1.0,
+      "recall": 0.9524,
+      "f1-score": 0.9756,
+      "support": 63.0
+    },
+    "Speed Limit 100": {
+      "precision": 0.9283,
+      "recall": 0.9583,
+      "f1-score": 0.9431,
+      "support": 216.0
+    },
+    "Speed Limit 120": {
+      "precision": 0.804,
+      "recall": 0.9481,
+      "f1-score": 0.8701,
+      "support": 212.0
+    },
+    "No Passing": {
+      "precision": 0.9722,
+      "recall": 0.9502,
+      "f1-score": 0.9611,
+      "support": 221.0
+    },
+    "No Passing (Trucks)": {
+      "precision": 0.9505,
+      "recall": 0.9536,
+      "f1-score": 0.9521,
+      "support": 302.0
+    },
+    "Right of Way": {
+      "precision": 0.94,
+      "recall": 0.9495,
+      "f1-score": 0.9447,
+      "support": 198.0
+    },
+    "Priority Road": {
+      "precision": 1.0,
+      "recall": 0.9873,
+      "f1-score": 0.9936,
+      "support": 315.0
+    },
+    "Yield": {
+      "precision": 0.9878,
+      "recall": 0.9969,
+      "f1-score": 0.9923,
+      "support": 324.0
+    },
+    "Stop": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 117.0
+    },
+    "No Vehicles": {
+      "precision": 0.9895,
+      "recall": 0.9895,
+      "f1-score": 0.9895,
+      "support": 95.0
+    },
+    "No Trucks": {
+      "precision": 1.0,
+      "recall": 0.9683,
+      "f1-score": 0.9839,
+      "support": 63.0
+    },
+    "No Entry": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 167.0
+    },
+    "General Warning": {
+      "precision": 0.956,
+      "recall": 0.9667,
+      "f1-score": 0.9613,
+      "support": 180.0
+    },
+    "Curve Left": {
+      "precision": 1.0,
+      "recall": 0.9355,
+      "f1-score": 0.9667,
+      "support": 31.0
+    },
+    "Curve Right": {
+      "precision": 0.9123,
+      "recall": 0.963,
+      "f1-score": 0.9369,
+      "support": 54.0
+    },
+    "Double Curve": {
+      "precision": 0.8889,
+      "recall": 0.9796,
+      "f1-score": 0.932,
+      "support": 49.0
+    },
+    "Bumpy Road": {
+      "precision": 1.0,
+      "recall": 0.9655,
+      "f1-score": 0.9825,
+      "support": 58.0
+    },
+    "Slippery Road": {
+      "precision": 0.9351,
+      "recall": 0.9351,
+      "f1-score": 0.9351,
+      "support": 77.0
+    },
+    "Road Narrows Right": {
+      "precision": 0.973,
+      "recall": 0.9,
+      "f1-score": 0.9351,
+      "support": 40.0
+    },
+    "Road Work": {
+      "precision": 0.9577,
+      "recall": 0.9067,
+      "f1-score": 0.9315,
+      "support": 225.0
+    },
+    "Traffic Signals": {
+      "precision": 0.88,
+      "recall": 0.9778,
+      "f1-score": 0.9263,
+      "support": 90.0
+    },
+    "Pedestrian Crossing": {
+      "precision": 0.9286,
+      "recall": 0.7222,
+      "f1-score": 0.8125,
+      "support": 36.0
+    },
+    "Children Crossing": {
+      "precision": 0.8444,
+      "recall": 0.9383,
+      "f1-score": 0.8889,
+      "support": 81.0
+    },
+    "Bicycles Crossing": {
+      "precision": 1.0,
+      "recall": 0.925,
+      "f1-score": 0.961,
+      "support": 40.0
+    },
+    "Ice / Snow": {
+      "precision": 0.9839,
+      "recall": 0.9104,
+      "f1-score": 0.9457,
+      "support": 67.0
+    },
+    "Wild Animals": {
+      "precision": 0.95,
+      "recall": 0.9744,
+      "f1-score": 0.962,
+      "support": 117.0
+    },
+    "End of Restrictions": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1-score": 1.0,
+      "support": 36.0
+    },
+    "Turn Right": {
+      "precision": 0.9897,
+      "recall": 0.9231,
+      "f1-score": 0.9552,
+      "support": 104.0
+    },
+    "Turn Left": {
+      "precision": 0.8714,
+      "recall": 0.9683,
+      "f1-score": 0.9173,
+      "support": 63.0
+    },
+    "Ahead Only": {
+      "precision": 0.9836,
+      "recall": 1.0,
+      "f1-score": 0.9917,
+      "support": 180.0
+    },
+    "Straight or Right": {
+      "precision": 0.9333,
+      "recall": 0.9655,
+      "f1-score": 0.9492,
+      "support": 58.0
+    },
+    "Straight or Left": {
+      "precision": 1.0,
+      "recall": 0.9032,
+      "f1-score": 0.9492,
+      "support": 31.0
+    },
+    "Keep Right": {
+      "precision": 0.9776,
+      "recall": 0.9807,
+      "f1-score": 0.9791,
+      "support": 311.0
+    },
+    "Keep Left": {
+      "precision": 0.9565,
+      "recall": 0.9778,
+      "f1-score": 0.967,
+      "support": 45.0
+    },
+    "Roundabout": {
+      "precision": 1.0,
+      "recall": 0.9815,
+      "f1-score": 0.9907,
+      "support": 54.0
+    },
+    "End of No Passing": {
+      "precision": 1.0,
+      "recall": 0.8056,
+      "f1-score": 0.8923,
+      "support": 36.0
+    },
+    "End of No Passing (Trucks)": {
+      "precision": 0.8333,
+      "recall": 0.9722,
+      "f1-score": 0.8974,
+      "support": 36.0
+    }
+  }
+}

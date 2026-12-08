@@ -1,0 +1,49 @@
+                            precision    recall  f1-score   support
+
+            Speed Limit 20     0.9167    0.1833    0.3056        60
+            Speed Limit 30     0.8343    0.7694    0.8006       720
+            Speed Limit 50     0.6030    0.6400    0.6210       750
+            Speed Limit 60     0.7255    0.4933    0.5873       450
+            Speed Limit 70     0.6460    0.7909    0.7112       660
+            Speed Limit 80     0.6511    0.6635    0.6572       630
+     End of Speed Limit 80     0.9407    0.7400    0.8284       150
+           Speed Limit 100     0.8216    0.8800    0.8498       450
+           Speed Limit 120     0.5661    0.7422    0.6423       450
+                No Passing     0.9422    0.7812    0.8542       480
+       No Passing (Trucks)     0.8103    0.8803    0.8439       660
+              Right of Way     0.7788    0.8048    0.7916       420
+             Priority Road     0.9837    0.9594    0.9714       690
+                     Yield     0.9660    0.9861    0.9759       720
+                      Stop     0.9110    0.9852    0.9466       270
+               No Vehicles     0.9904    0.9810    0.9856       210
+                 No Trucks     0.9756    0.8000    0.8791       150
+                  No Entry     0.9937    0.8750    0.9306       360
+           General Warning     0.9151    0.8564    0.8848       390
+                Curve Left     0.4505    0.6833    0.5430        60
+               Curve Right     0.4144    0.5111    0.4577        90
+              Double Curve     0.2910    0.4333    0.3482        90
+                Bumpy Road     0.8868    0.7833    0.8319       120
+             Slippery Road     0.5241    0.6533    0.5816       150
+        Road Narrows Right     0.6724    0.4333    0.5270        90
+                 Road Work     0.7754    0.7625    0.7689       480
+           Traffic Signals     0.9176    0.8667    0.8914       180
+       Pedestrian Crossing     0.7241    0.3500    0.4719        60
+         Children Crossing     0.5446    0.7333    0.6250       150
+         Bicycles Crossing     0.8400    0.4667    0.6000        90
+                Ice / Snow     0.8476    0.5933    0.6980       150
+              Wild Animals     0.8275    0.8704    0.8484       270
+       End of Restrictions     1.0000    0.9333    0.9655        60
+                Turn Right     0.7982    0.4143    0.5455       210
+                 Turn Left     0.4439    0.8250    0.5773       120
+                Ahead Only     0.8325    0.8282    0.8303       390
+         Straight or Right     0.5263    0.5000    0.5128       120
+          Straight or Left     0.1489    0.1167    0.1308        60
+                Keep Right     0.8320    0.9043    0.8667       690
+                 Keep Left     0.6964    0.4333    0.5342        90
+                Roundabout     0.7976    0.7444    0.7701        90
+         End of No Passing     0.8431    0.7167    0.7748        60
+End of No Passing (Trucks)     0.7808    0.6333    0.6994        90
+
+                  accuracy                         0.7754     12630
+                 macro avg     0.7532    0.6977    0.7085     12630
+              weighted avg     0.7895    0.7754    0.7751     12630

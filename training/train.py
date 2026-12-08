@@ -1,16 +1,23 @@
 """
-Training entry point for GTSRB Sign Recognition.
+Two-stage training for GTSRB Sign Recognition.
+
+Stage "head":     train the classifier head, MobileNetV2 base frozen.
+Stage "finetune": also train the top layers of the base at a low learning rate.
+
+The best model on validation accuracy is saved to --output. The test set is
+never used here: run training/evaluate.py afterwards.
 
 Usage:
-    python training/train.py [--epochs 50] [--batch 32] [--lr 0.001]
+    python training/train.py [--output best_model_v2.h5]
+    python training/train.py --start finetune    # resume after the head stage
 """
 
 import argparse
+import csv
 import json
 import logging
 import os
 import sys
-import shutil
 from pathlib import Path
 
 import numpy as np
@@ -20,12 +27,13 @@ import matplotlib.pyplot as plt
 
 import tensorflow as tf
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app.core.config import (
-    DATASET_DIR, MODELS_DIR, RESULTS_DIR,
-    IMG_SIZE, BATCH_SIZE, EPOCHS, LEARNING_RATE, NUM_CLASSES,
+    DATASET_DIR, MODELS_DIR, RESULTS_DIR, BATCH_SIZE, LEARNING_RATE, NUM_CLASSES,
 )
-from app.models.cnn_model import build_cnn_model, get_callbacks
+from app.models.cnn_model import (
+    build_cnn_model, get_callbacks, unfreeze_top_layers,
+)
 from training.augmentation import make_dataset
 
 logging.basicConfig(level=logging.INFO,
@@ -33,157 +41,143 @@ logging.basicConfig(level=logging.INFO,
                     datefmt="%H:%M:%S")
 log = logging.getLogger(__name__)
 
+PROTECTED = "best_model.h5"     # v1, never overwritten
+
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
-def load_split(name: str) -> tuple[np.ndarray, np.ndarray]:
+def load_split(name: str, subset: int | None = None):
+    """Memory-mapped images + labels; `subset` keeps a random sample."""
     base = DATASET_DIR / name
-    X = np.load(base / f"{name}_images.npy")
+    X = np.load(base / f"{name}_images.npy", mmap_mode="r")
     y = np.load(base / f"{name}_labels.npy")
+    if subset and subset < len(X):
+        idx = np.sort(np.random.default_rng(42).choice(len(X), subset, replace=False))
+        X, y = np.array(X[idx]), y[idx]
     return X, y
 
 
-def plot_history(history, out_dir: Path):
-    """Save accuracy and loss curves."""
-    out_dir.mkdir(parents=True, exist_ok=True)
+def get_class_weights(y: np.ndarray) -> dict:
+    """Square-root-softened inverse frequency, averaging 1 over the samples."""
+    counts = np.bincount(y, minlength=NUM_CLASSES)
+    w = 1.0 / np.sqrt(np.maximum(counts, 1))
+    w *= counts.sum() / (w * counts).sum()
+    return {i: float(v) for i, v in enumerate(w)}
+
+
+def read_log(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    with open(path, newline="") as f:
+        return [{k: float(v) for k, v in row.items()} for row in csv.DictReader(f)]
+
+
+def plot_history(head: list[dict], fine: list[dict], path: Path):
+    """Save accuracy and loss curves for both stages."""
+    rows = head + fine
+    epochs = range(1, len(rows) + 1)
+    path.parent.mkdir(parents=True, exist_ok=True)
     fig, axes = plt.subplots(1, 2, figsize=(14, 5))
     fig.patch.set_facecolor("#0e1117")
-    for ax in axes:
+    for ax, key, title, colors in (
+        (axes[0], "accuracy", "Model Accuracy", ("#00ff88", "#00aaff")),
+        (axes[1], "loss", "Model Loss", ("#ff6b6b", "#ffd93d")),
+    ):
         ax.set_facecolor("#1a1d27")
-        for spine in ax.spines.values():
-            spine.set_edgecolor("#333")
-
-    acc = history.history["accuracy"]
-    val_acc = history.history["val_accuracy"]
-    loss = history.history["loss"]
-    val_loss = history.history["val_loss"]
-    epochs_r = range(1, len(acc) + 1)
-
-    # Accuracy
-    axes[0].plot(epochs_r, acc, "#00ff88", linewidth=2, label="Train")
-    axes[0].plot(epochs_r, val_acc, "#00aaff", linewidth=2,
-                 linestyle="--", label="Validation")
-    axes[0].set_title("Model Accuracy", color="white", fontsize=14, pad=10)
-    axes[0].set_xlabel("Epoch", color="#aaa")
-    axes[0].set_ylabel("Accuracy", color="#aaa")
-    axes[0].tick_params(colors="#aaa")
-    axes[0].legend(facecolor="#1a1d27", edgecolor="#333",
-                   labelcolor="white")
-    axes[0].grid(alpha=0.2, color="#444")
-
-    # Loss
-    axes[1].plot(epochs_r, loss, "#ff6b6b", linewidth=2, label="Train")
-    axes[1].plot(epochs_r, val_loss, "#ffd93d", linewidth=2,
-                 linestyle="--", label="Validation")
-    axes[1].set_title("Model Loss", color="white", fontsize=14, pad=10)
-    axes[1].set_xlabel("Epoch", color="#aaa")
-    axes[1].set_ylabel("Loss", color="#aaa")
-    axes[1].tick_params(colors="#aaa")
-    axes[1].legend(facecolor="#1a1d27", edgecolor="#333",
-                   labelcolor="white")
-    axes[1].grid(alpha=0.2, color="#444")
-
+        ax.plot(epochs, [r[key] for r in rows], colors[0], lw=2, label="Train")
+        ax.plot(epochs, [r[f"val_{key}"] for r in rows], colors[1], lw=2,
+                ls="--", label="Validation")
+        if head and fine:
+            ax.axvline(len(head) + 0.5, color="#888", ls=":", label="Fine-tuning starts")
+        ax.set_title(title, color="white", fontsize=14, pad=10)
+        ax.set_xlabel("Epoch", color="#aaa")
+        ax.tick_params(colors="#aaa")
+        ax.legend(facecolor="#1a1d27", edgecolor="#333", labelcolor="white")
+        ax.grid(alpha=0.2, color="#444")
     plt.tight_layout(pad=2)
-    path = out_dir / "training_curves.png"
-    plt.savefig(path, dpi=150, bbox_inches="tight",
-                facecolor=fig.get_facecolor())
+    plt.savefig(path, dpi=150, bbox_inches="tight", facecolor=fig.get_facecolor())
     plt.close()
     log.info(f"Training curves saved → {path}")
 
 
-def save_training_report(history, test_acc: float, out_dir: Path):
-    report = {
-        "final_train_acc":  round(history.history["accuracy"][-1], 4),
-        "final_val_acc":    round(history.history["val_accuracy"][-1], 4),
-        "best_val_acc":     round(max(history.history["val_accuracy"]), 4),
-        "test_accuracy":    round(test_acc, 4),
-        "epochs_trained":   len(history.history["accuracy"]),
-    }
-    path = out_dir / "reports" / "training_report.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(report, indent=2))
-    log.info(f"Training report saved → {path}")
-    return report
-
-
 # ── Main ──────────────────────────────────────────────────────────────────────
 
-def train(epochs: int = EPOCHS,
+def train(output: str = "best_model_v2.h5",
+          start: str = "head",
+          head_epochs: int = 8,
+          fine_epochs: int = 14,
+          unfreeze: int = 50,
           batch_size: int = BATCH_SIZE,
-          lr: float = LEARNING_RATE):
+          head_lr: float = LEARNING_RATE,
+          fine_lr: float = 1e-5,
+          subset: int | None = None):
 
-    log.info("═" * 60)
-    log.info("  GTSRB Sign Recognition – Training")
-    log.info("═" * 60)
+    if Path(output).name == PROTECTED:
+        raise ValueError(f"{PROTECTED} is the v1 model and must not be overwritten.")
 
-    # GPU setup
-    gpus = tf.config.list_physical_devices("GPU")
-    if gpus:
-        log.info(f"GPU detected: {gpus}")
-        tf.config.experimental.set_memory_growth(gpus[0], True)
-    else:
-        log.info("No GPU found – using CPU.")
+    tf.keras.utils.set_random_seed(42)
+    tag = Path(output).stem
+    checkpoint = MODELS_DIR / output
+    log_dir = RESULTS_DIR / "logs" / tag
+    log_dir.mkdir(parents=True, exist_ok=True)
 
-    # Load data
-    log.info("Loading datasets …")
-    X_train, y_train = load_split("train")
-    X_val,   y_val   = load_split("validation")
-    X_test,  y_test  = load_split("test")
-    log.info(f"  Train: {len(X_train)}  Val: {len(X_val)}  Test: {len(X_test)}")
+    X_train, y_train = load_split("train", subset)
+    X_val, y_val = load_split("validation", subset and subset // 4)
+    log.info(f"Train: {len(X_train)}  Val: {len(X_val)}")
+    weights = get_class_weights(y_train)
+    log.info(f"Class weights: {min(weights.values()):.2f} – {max(weights.values()):.2f}")
 
-    num_classes = len(set(y_train.tolist()))
-    log.info(f"  Classes: {num_classes}")
+    train_ds = make_dataset(X_train, y_train, batch_size, augment=True)
+    val_ds = make_dataset(X_val, y_val, batch_size, shuffle=False)
 
-    # Build datasets
-    train_ds = make_dataset(X_train, y_train, batch_size, augment=True,  shuffle=True)
-    val_ds   = make_dataset(X_val,   y_val,   batch_size, augment=False, shuffle=False)
-    test_ds  = make_dataset(X_test,  y_test,  batch_size, augment=False, shuffle=False)
+    head_log, fine_log = log_dir / "head.csv", log_dir / "finetune.csv"
 
-    # Build model
-    model = build_cnn_model(num_classes=num_classes, learning_rate=lr)
-    model.summary(line_length=80)
+    # Stage A: classifier head
+    if start == "head":
+        log.info(f"Stage A: head only, up to {head_epochs} epochs, lr {head_lr}")
+        model = build_cnn_model(learning_rate=head_lr)
+        model.fit(train_ds, validation_data=val_ds, epochs=head_epochs,
+                  class_weight=weights, verbose=2,
+                  callbacks=get_callbacks(str(checkpoint), str(log_dir), "head",
+                                          patience_es=3))
 
-    MODELS_DIR.mkdir(parents=True, exist_ok=True)
-    checkpoint_path = str(MODELS_DIR / "best_model.h5")
-    callbacks = get_callbacks(checkpoint_path)
+    # Stage B: fine-tune from the best head-stage model
+    model = tf.keras.models.load_model(str(checkpoint), compile=False)
+    n = unfreeze_top_layers(model, unfreeze, fine_lr)
+    best = max((r["val_accuracy"] for r in read_log(head_log) + read_log(fine_log)),
+               default=None)
+    log.info(f"Stage B: top {unfreeze} base layers ({n} with trainable weights), "
+             f"up to {fine_epochs} epochs, lr {fine_lr}, val accuracy to beat: {best}")
+    model.fit(train_ds, validation_data=val_ds, epochs=fine_epochs,
+              class_weight=weights, verbose=2,
+              callbacks=get_callbacks(str(checkpoint), str(log_dir), "finetune",
+                                      best_so_far=best))
 
-    # Train
-    log.info(f"\nStarting training for {epochs} epochs …")
-    history = model.fit(
-        train_ds,
-        validation_data=val_ds,
-        epochs=epochs,
-        callbacks=callbacks,
-        verbose=1,
-    )
-
-    # Evaluate on test set
-    log.info("\nEvaluating on test set …")
-    test_loss, test_acc = model.evaluate(test_ds, verbose=0)
-    log.info(f"  Test accuracy : {test_acc * 100:.2f}%")
-    log.info(f"  Test loss     : {test_loss:.4f}")
-
-    # Copy labels.json into models/
-    src_lbl = DATASET_DIR / "labels.json"
-    dst_lbl = MODELS_DIR / "labels.json"
-    if src_lbl.exists():
-        shutil.copy(src_lbl, dst_lbl)
-        log.info(f"Labels copied → {dst_lbl}")
-
-    # Save artefacts
-    plot_history(history, RESULTS_DIR / "plots")
-    report = save_training_report(history, test_acc, RESULTS_DIR)
-
-    log.info("\n✓ Training complete.")
-    log.info(f"  Best model  : {checkpoint_path}")
-    log.info(f"  Test accuracy: {report['test_accuracy'] * 100:.2f}%")
-    return history, test_acc
+    # Artefacts
+    head, fine = read_log(head_log), read_log(fine_log)
+    suffix = tag.replace("best_model", "")
+    plot_history(head, fine, RESULTS_DIR / "plots" / f"training_curves{suffix}.png")
+    report = {
+        "head_epochs":       len(head),
+        "finetune_epochs":   len(fine),
+        "best_val_acc_head": round(max(r["val_accuracy"] for r in head), 4),
+        "best_val_acc":      round(max(r["val_accuracy"] for r in head + fine), 4),
+    }
+    path = RESULTS_DIR / "reports" / f"training_report{suffix}.json"
+    path.write_text(json.dumps(report, indent=2))
+    log.info(f"Training complete: {report}")
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--epochs", type=int, default=EPOCHS)
-    parser.add_argument("--batch",  type=int, default=BATCH_SIZE)
-    parser.add_argument("--lr",     type=float, default=LEARNING_RATE)
-    args = parser.parse_args()
-    train(args.epochs, args.batch, args.lr)
+    p = argparse.ArgumentParser()
+    p.add_argument("--output", default="best_model_v2.h5")
+    p.add_argument("--start", choices=["head", "finetune"], default="head")
+    p.add_argument("--head-epochs", type=int, default=8)
+    p.add_argument("--fine-epochs", type=int, default=14)
+    p.add_argument("--unfreeze", type=int, default=50)
+    p.add_argument("--batch", type=int, default=BATCH_SIZE)
+    p.add_argument("--subset", type=int, default=None,
+                   help="train on N images only (quick test)")
+    a = p.parse_args()
+    train(a.output, a.start, a.head_epochs, a.fine_epochs, a.unfreeze, a.batch,
+          subset=a.subset)

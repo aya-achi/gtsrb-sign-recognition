@@ -55,34 +55,67 @@ def build_cnn_model(num_classes: int = NUM_CLASSES,
     return model
 
 
+def unfreeze_top_layers(model: tf.keras.Model,
+                        num_layers: int = 50,
+                        learning_rate: float = 1e-5) -> int:
+    """
+    Make the last `num_layers` layers of the MobileNetV2 base trainable and
+    recompile. BatchNormalization layers stay frozen.
+
+    Returns:
+        Number of base layers with trainable weights
+    """
+    base = next(l for l in model.layers if isinstance(l, tf.keras.Model))
+    base.trainable = True
+    first = len(base.layers) - num_layers
+    for i, layer in enumerate(base.layers):
+        layer.trainable = (i >= first and
+                           not isinstance(layer, layers.BatchNormalization))
+    model.compile(
+        optimizer=Adam(learning_rate=learning_rate),
+        loss="sparse_categorical_crossentropy",
+        metrics=["accuracy"],
+    )
+    return sum(bool(l.trainable_weights) for l in base.layers)
+
+
 def get_callbacks(checkpoint_path: str,
-                  patience_es: int = 10,
-                  patience_lr: int = 5):
-    """Return standard training callbacks."""
+                  log_dir: str,
+                  stage: str,
+                  patience_es: int = 4,
+                  patience_lr: int = 2,
+                  best_so_far: float | None = None):
+    """
+    Return the callbacks for one training stage.
+
+    best_so_far: val_accuracy the checkpoint must beat before being replaced.
+    """
     return [
+        tf.keras.callbacks.BackupAndRestore(f"{log_dir}/backup_{stage}"),
         tf.keras.callbacks.ModelCheckpoint(
             filepath=checkpoint_path,
             monitor="val_accuracy",
+            mode="max",
             save_best_only=True,
+            initial_value_threshold=best_so_far,
             verbose=1,
         ),
         tf.keras.callbacks.EarlyStopping(
             monitor="val_accuracy",
+            mode="max",
             patience=patience_es,
             restore_best_weights=True,
             verbose=1,
         ),
         tf.keras.callbacks.ReduceLROnPlateau(
-            monitor="val_loss",
+            monitor="val_accuracy",
+            mode="max",
             factor=0.5,
             patience=patience_lr,
             min_lr=1e-7,
             verbose=1,
         ),
-        tf.keras.callbacks.TensorBoard(
-            log_dir="results/logs",
-            histogram_freq=1,
-        ),
+        tf.keras.callbacks.CSVLogger(f"{log_dir}/{stage}.csv", append=True),
     ]
 
 

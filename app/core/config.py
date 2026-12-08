@@ -13,7 +13,10 @@ RESULTS_DIR = BASE_DIR / "results"
 STATIC_DIR = BASE_DIR / "static"
 
 # ── Model settings ───────────────────────────────────────────────────────────
-MODEL_PATH = MODELS_DIR / "best_model.h5"
+# v2 by default. To use v1, set the environment variable SIGN_MODEL=best_model.h5
+MODEL_PATH = MODELS_DIR / os.environ.get("SIGN_MODEL", "best_model_v2.h5")
+# Suffix of this model's files in results/: "" for v1, "_v2" for v2
+MODEL_SUFFIX = MODEL_PATH.stem.replace("best_model", "")
 LABELS_PATH = MODELS_DIR / "labels.json"
 IMG_SIZE = (224, 224)
 IMG_CHANNELS = 3

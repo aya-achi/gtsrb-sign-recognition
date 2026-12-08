@@ -1,0 +1,6 @@
+{
+  "head_epochs": 8,
+  "finetune_epochs": 14,
+  "best_val_acc_head": 0.8953,
+  "best_val_acc": 0.9844
+}

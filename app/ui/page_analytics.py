@@ -12,13 +12,14 @@ import streamlit as st
 from PIL import Image
 
 from app.ui.styles import inject_css
-from app.core.config import RESULTS_DIR, MODELS_DIR
+from app.core.config import RESULTS_DIR, MODELS_DIR, MODEL_PATH, MODEL_SUFFIX
 
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
-def _load_training_report() -> dict | None:
-    path = RESULTS_DIR / "reports" / "training_report.json"
+def _load_report(name: str, dataset: str = "") -> dict | None:
+    """Read a JSON report of the model in use (see MODEL_SUFFIX)."""
+    path = RESULTS_DIR / "reports" / f"{name}{MODEL_SUFFIX}{dataset}.json"
     if path.exists():
         return json.loads(path.read_text())
     return None
@@ -70,39 +71,42 @@ def render():
     )
     st.divider()
 
-    report = _load_training_report()
+    report = _load_report("training_report")
+    internal = _load_report("metrics")
+    official = _load_report("metrics", "_official")
 
     # ── Accuracy gauges ───────────────────────────────────────────────────────
+    gauges = []
     if report:
-        st.markdown("### 🎯 Accuracy Overview")
-        g1, g2, g3, g4 = st.columns(4)
-        with g1:
-            st.plotly_chart(_gauge(report["final_train_acc"], "Train Accuracy"),
-                            use_container_width=True, key="g1")
-        with g2:
-            st.plotly_chart(_gauge(report["final_val_acc"], "Val Accuracy",
-                                   "#00aaff"),
-                            use_container_width=True, key="g2")
-        with g3:
-            st.plotly_chart(_gauge(report["best_val_acc"], "Best Val Acc",
-                                   "#ffd93d"),
-                            use_container_width=True, key="g3")
-        with g4:
-            st.plotly_chart(_gauge(report["test_accuracy"], "Test Accuracy",
-                                   "#ff6b6b"),
-                            use_container_width=True, key="g4")
+        gauges.append((report["best_val_acc"], "Best Val Accuracy", "#ffd93d"))
+    if internal:
+        gauges.append((internal["accuracy"], "Internal Test Accuracy", "#00aaff"))
+    if official:
+        gauges.append((official["accuracy"], "Official Test Accuracy", "#00ff88"))
+        gauges.append((official["macro_f1"], "Official Test Macro F1", "#ff6b6b"))
 
+    if gauges:
+        st.markdown("### 🎯 Accuracy Overview")
+        for i, (col, g) in enumerate(zip(st.columns(len(gauges)), gauges)):
+            with col:
+                st.plotly_chart(_gauge(*g), use_container_width=True, key=f"g{i}")
+    if report:
+        epochs = report.get("epochs_trained")
+        if epochs is None:
+            epochs = report["head_epochs"] + report["finetune_epochs"]
         st.markdown(
             f'<div style="text-align:center; color:#555; font-size:0.8rem;">'
-            f'Trained for {report["epochs_trained"]} epochs</div>',
+            f'{MODEL_PATH.name} · trained for {epochs} epochs</div>',
             unsafe_allow_html=True,
         )
+    if gauges:
         st.divider()
     else:
-        st.info("⚠️  No training report found. Train the model first: `python training/train.py`")
+        st.info(f"⚠️  No reports found for {MODEL_PATH.name}. "
+                "Run `python training/evaluate.py` first.")
 
     # ── Training curves ───────────────────────────────────────────────────────
-    curves_path = RESULTS_DIR / "plots" / "training_curves.png"
+    curves_path = RESULTS_DIR / "plots" / f"training_curves{MODEL_SUFFIX}.png"
     if curves_path.exists():
         st.markdown("### 📈 Training Curves")
         st.image(str(curves_path), use_container_width=True)
@@ -112,22 +116,22 @@ def render():
         st.markdown('<div style="color:#555; padding:1rem;">No training curves found.</div>',
                     unsafe_allow_html=True)
 
-    # ── Confusion matrix ──────────────────────────────────────────────────────
-    cm_path = RESULTS_DIR / "plots" / "confusion_matrix.png"
-    if cm_path.exists():
-        st.markdown("### 🔲 Confusion Matrix")
-        st.image(str(cm_path), use_container_width=True)
-        st.divider()
-
-    # ── Classification report ─────────────────────────────────────────────────
-    cr_path = RESULTS_DIR / "reports" / "classification_report.txt"
-    if cr_path.exists():
-        st.markdown("### 📝 Classification Report")
-        st.code(cr_path.read_text(), language="text")
-        st.divider()
+    # ── Confusion matrix and classification report, per test set ──────────────
+    for title, dataset in [("Official GTSRB test set", "_official"),
+                           ("Internal test split", "")]:
+        cm_path = RESULTS_DIR / "plots" / f"confusion_matrix{MODEL_SUFFIX}{dataset}.png"
+        cr_path = RESULTS_DIR / "reports" / f"classification_report{MODEL_SUFFIX}{dataset}.txt"
+        if cm_path.exists():
+            st.markdown(f"### 🔲 Confusion Matrix: {title}")
+            st.image(str(cm_path), use_container_width=True)
+        if cr_path.exists():
+            st.markdown(f"### 📝 Classification Report: {title}")
+            st.code(cr_path.read_text(encoding="utf-8"), language="text")
+        if cm_path.exists() or cr_path.exists():
+            st.divider()
 
     # ── Model info ────────────────────────────────────────────────────────────
-    model_path = MODELS_DIR / "best_model.h5"
+    model_path = MODEL_PATH
     st.markdown("### 🗂️ Model Info")
     col_a, col_b = st.columns(2)
     with col_a:
