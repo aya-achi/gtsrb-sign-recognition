@@ -27,12 +27,14 @@ export SIGN_MODEL=best_model.h5        # PowerShell: $env:SIGN_MODEL = "best_mod
 
 ## Results
 
+**92.69% accuracy on the official GTSRB test set (12,630 images), with a macro F1 of 0.8828.** This is the main result: none of these images were used for training or tuning.
+
+On our internal split (5,882 images), v2 reaches 98.66%. That score is optimistic, because the split is a random 15% of the GTSRB training images and can contain near-copies of training photos.
+
 | Test set | Images | v1 accuracy | v2 accuracy | v1 macro F1 | v2 macro F1 |
 |---|---|---|---|---|---|
-| Internal split | 5,882 | 93.44% | **98.66%** | 0.9390 | **0.9908** |
-| Official GTSRB test set | 12,630 | 77.54% | **92.69%** | 0.7085 | **0.8828** |
-
-The internal split is a random 15% of the GTSRB training images. The official test set was not used for training or tuning, and is the better guide to accuracy on new signs.
+| **Official GTSRB test set** | 12,630 | 77.54% | **92.69%** | 0.7085 | **0.8828** |
+| Internal split (optimistic) | 5,882 | 93.44% | 98.66% | 0.9390 | 0.9908 |
 
 Left/right signs on the official test set. Recall is the share of each sign's images that were recognised; "mirrored" counts images predicted as the opposite direction:
 

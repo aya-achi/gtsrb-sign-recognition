@@ -39,8 +39,8 @@ V2_SETTINGS = {
 def _load_results() -> pd.DataFrame:
     """Measured results of v1 and v2, read from the evaluation reports."""
     rows = []
-    for model, suffix in [("v1 (best_model.h5)", ""), ("v2 (best_model_v2.h5)", "_v2")]:
-        for title, dataset in [("Internal split", ""), ("Official GTSRB", "_official")]:
+    for model, suffix in [("v2 (best_model_v2.h5)", "_v2"), ("v1 (best_model.h5)", "")]:
+        for title, dataset in [("Official GTSRB", "_official"), ("Internal split (optimistic)", "")]:
             path = RESULTS_DIR / "reports" / f"metrics{suffix}{dataset}.json"
             if path.exists():
                 m = json.loads(path.read_text())
@@ -110,8 +110,8 @@ def render():
     st.markdown("### 🎯 Measured Results")
     st.dataframe(_load_results(), use_container_width=True, hide_index=True)
     st.markdown(
-        "The internal split is a random 15% of the GTSRB training images and can "
-        "contain near-copies of training photos. The official test set is the "
-        "better guide to accuracy on new signs."
+        "The official test set is the main result. The internal split is optimistic: "
+        "it is a random 15% of the GTSRB training images and can contain "
+        "near-copies of training photos."
     )
     st.caption("ℹ️ Per-class precision, recall and F1 are on the Analytics page.")
